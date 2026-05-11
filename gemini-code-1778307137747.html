@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>BATTLES SQUAD - BALANCE PATCH</title>
+    <style>
+        body { background: #0a0a0a; color: #eee; font-family: sans-serif; text-align: center; margin: 0; padding: 10px; }
+        .game-container { max-width: 500px; margin: auto; background: #1a1a1a; padding: 15px; border-radius: 15px; border: 2px solid #333; position: relative; min-height: 700px; overflow: hidden; }
+        
+        /* 상단 유저 관리 바 */
+        .user-bar { display: flex; justify-content: space-between; align-items: center; background: #222; padding: 10px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #444; }
+        .user-info { text-align: left; }
+        .total-clap { font-size: 11px; color: #f1c40f; display: block; margin-top: 2px; }
+        .mini-btn { padding: 6px 12px; font-size: 11px; border-radius: 5px; border: none; cursor: pointer; font-weight: bold; margin-left: 5px; }
+
+        /* 로그인 레이어 */
+        #auth-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.98); z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 15px; }
+        .auth-box { width: 85%; }
+        .auth-input { padding: 12px; font-size: 16px; width: 80%; text-align: center; margin: 8px 0; border-radius: 8px; border: 2px solid #444; background: #222; color: #fff; }
+        .auth-btn { padding: 12px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; width: 85%; }
+
+        /* 계정 리스트 */
+        .account-list { margin-top: 15px; width: 85%; max-height: 120px; overflow-y: auto; background: #111; border-radius: 8px; border: 1px solid #333; }
+        .account-item { padding: 10px; border-bottom: 1px solid #222; cursor: pointer; font-size: 13px; color: #aaa; text-align: left; }
+        .account-item:hover { color: #00d2ff; background: #1a1a1a; }
+
+        /* 게임 스테이지 */
+        #battle-stage { width: 100%; height: 150px; background: linear-gradient(#1e3c72, #2a5298); margin-bottom: 10px; border-radius: 10px; position: relative; overflow: hidden; border: 2px solid #444; }
+        .fighter { width: 45px; height: 45px; position: absolute; bottom: 25px; border-radius: 8px; border: 2px solid #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; color: white; }
+        #player-sprite { left: 40px; background: #2ecc71; }
+        #enemy-sprite { right: 40px; background: #e74c3c; }
+
+        /* 스탯 및 인벤토리 */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; background: #222; padding: 10px; border-radius: 8px; margin-bottom: 10px; font-size: 14px; }
+        .inventory { background: #000; height: 220px; overflow-y: auto; padding: 10px; border-radius: 8px; border: 1px solid #333; margin-bottom: 10px; }
+        
+        /* 브롤스타즈 스타일 크랩 바 */
+        .unit-card { padding: 12px; border-bottom: 1px solid #222; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+        .unit-card.selected { background: #2c3e50; border-left: 4px solid #00d2ff; }
+        .clap-road-container { width: 100%; height: 14px; background: #333; border-radius: 7px; position: relative; overflow: hidden; border: 1px solid #000; }
+        .clap-road-bar { height: 100%; width: 0%; transition: 0.5s; }
+        .clap-road-text { position: absolute; width: 100%; text-align: center; font-size: 9px; font-weight: bold; color: white; line-height: 14px; z-index: 2; text-shadow: 1px 1px 1px #000; }
+
+        .btn-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        button { padding: 12px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; color: white; }
+        .modal { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 85%; background: #2c3e50; border-radius: 15px; padding: 20px; z-index: 1000; border: 3px solid #fff; }
+        #log { margin-top: 10px; background: #000; color: #0f0; padding: 8px; height: 50px; overflow-y: auto; font-size: 12px; text-align: left; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="user-bar">
+        <div class="user-info">
+            <span id="display-nick" style="font-weight:bold; color:#00d2ff;">미접속</span>
+            <span class="total-clap">🏆 총 크랩: <span id="total-clap-val">0</span></span>
+        </div>
+        <div>
+            <button class="mini-btn" onclick="openAccountMaker()" style="background:#8e44ad; color:#fff;">부계 생성</button>
+            <button class="mini-btn" onclick="handleLogout()" style="background:#e74c3c; color:#fff;">로그아웃</button>
+        </div>
+    </div>
+
+    <div id="auth-overlay">
+        <div class="auth-box">
+            <h2 style="color: #f1c40f; margin-bottom:5px;">BATTLES SQUAD</h2>
+            <input type="text" id="auth-nick" class="auth-input" placeholder="닉네임">
+            <input type="password" id="auth-pw" class="auth-input" placeholder="비밀번호(4자)">
+            <div style="display:flex; gap:10px; justify-content:center;">
+                <button onclick="authAction('login')" class="auth-btn" style="background:#00d2ff; color:#000; flex:1;">로그인</button>
+                <button onclick="authAction('signup')" class="auth-btn" style="background:#f1c40f; color:#000; flex:1;">신규가입</button>
+            </div>
+            <div class="account-list" id="saved-list"></div>
+        </div>
+    </div>
+
+    <div id="battle-stage">
+        <div id="player-sprite" class="fighter">나</div>
+        <div id="enemy-sprite" class="fighter">적</div>
+    </div>
+    
+    <div class="stats-grid">
+        <div>💰 <span id="gold">0</span></div>
+        <div>💎 <span id="gem">0</span></div>
+        <div>🃏 <span id="card">0</span></div>
+    </div>
+
+    <div class="inventory" id="invList"></div>
+
+    <div class="btn-wrap">
+        <button onclick="handleBox()" style="background:#8e44ad;">🎁 상자깡(300)</button>
+        <button onclick="handleBattle()" id="battle-btn" style="background:#27ae60;">⚔️ 전투시작</button>
+        <button onclick="handleHeal()" style="background:#2980b9;">💖 치료(150G)</button>
+        <button onclick="handleUp()" style="background:#f39c12;">🆙 레벨업(1🃏)</button>
+        <button onclick="toggleModal('cash-modal')" style="background:#e67e22; grid-column: span 2;">🛒 캐시 충전 및 상점</button>
+    </div>
+
+    <div id="log">접속을 환영합니다!</div>
+
+    <div id="cash-modal" class="modal">
+        <h3 style="color:#f1c40f; margin-top:0;">🛒 통합 상점</h3>
+        <button onclick="buyCash('gold', 5000)" style="background:#27ae60; width:100%; margin-bottom:5px;">5,000 골드 (₩5,500)</button>
+        <button onclick="buyCash('gem', 1000)" style="background:#2980b9; width:100%; margin-bottom:5px;">1,000 젬 (₩11,000)</button>
+        <button onclick="toggleModal('cash-modal')" style="background:#444; width:100%; margin-top:10px;">닫기</button>
+    </div>
+</div>
+
+<script>
+    const DATA = { "볼": { hp: 110, atk: 12 }, "칸": { hp: 150, atk: 15 }, "저오": { hp: 120, atk: 20 }, "이루댜": { hp: 110, atk: 18 }, "난자": { hp: 90, atk: 22 }, "쿠라이": { hp: 85, atk: 30 } };
+    let state = null;
+    let allAccounts = JSON.parse(localStorage.getItem('bs_v_balance_accounts') || "[]");
+
+    function updateAccountList() {
+        const list = document.getElementById('saved-list');
+        list.innerHTML = allAccounts.length ? "" : "<div style='padding:15px; color:#555;'>저장된 계정 없음</div>";
+        allAccounts.forEach(acc => {
+            const div = document.createElement('div');
+            div.className = "account-item";
+            const total = acc.myUnits.reduce((sum, u) => sum + (u.clap || 0), 0);
+            div.innerHTML = `👤 <b>${acc.nickname}</b> <span style="font-size:10px; float:right;">🏆 ${total}</span>`;
+            div.onclick = () => { document.getElementById('auth-nick').value = acc.nickname; };
+            list.appendChild(div);
+        });
+    }
+
+    function authAction(type) {
+        const nick = document.getElementById('auth-nick').value.trim();
+        const pw = document.getElementById('auth-pw').value;
+        if(!nick || pw.length < 4) return alert("입력 정보 확인!");
+
+        if(type === 'signup') {
+            if(allAccounts.find(a => a.nickname === nick)) return alert("이미 있는 닉네임!");
+            allAccounts.push({ nickname: nick, password: pw, gold: 1000, gem: 0, card: 0, active: "볼", myUnits: [{ name: "볼", hp: 110, lv: 1, clap: 0 }] });
+            saveToLocal(); alert("가입 완료!");
+        } else {
+            const user = allAccounts.find(a => a.nickname === nick && a.password === pw);
+            if(user) { state = user; document.getElementById('auth-overlay').style.display = "none"; document.getElementById('display-nick').innerText = "👤 " + state.nickname; render(); }
+            else alert("정보 불일치!");
+        }
+        updateAccountList();
+    }
+
+    function render() {
+        if(!state) return;
+        document.getElementById('gold').innerText = state.gold;
+        document.getElementById('gem').innerText = state.gem;
+        document.getElementById('card').innerText = state.card;
+        
+        let totalClap = 0;
+        const list = document.getElementById('invList');
+        list.innerHTML = "";
+        
+        state.myUnits.forEach(u => {
+            totalClap += u.clap;
+            // 밸런스 구간 표시 (예: 1000단위로 목표 설정)
+            const nextGoal = u.clap < 1000 ? 1000 : Math.ceil((u.clap + 1) / 500) * 500;
+            const progress = Math.min(100, (u.clap / nextGoal) * 100);
+            
+            // 크랩 점수에 따른 바 색상
+            let barColor = "linear-gradient(to right, #ffcc00, #ff6600)";
+            if(u.clap >= 2000) barColor = "linear-gradient(to right, #ff0000, #800000)"; // 다이아몬드/레드
+            else if(u.clap >= 1000) barColor = "linear-gradient(to right, #a349a4, #4b0082)"; // 1000점 이상은 보라
+            else if(u.clap >= 500) barColor = "linear-gradient(to right, #00d2ff, #3a7bd5)"; // 블루
+
+            const div = document.createElement('div');
+            div.className = "unit-card" + (state.active === u.name ? " selected" : "");
+            div.innerHTML = `
+                <div style="display:flex; justify-content:space-between;">
+                    <b>Lv.${u.lv} ${u.name}</b> <span style="font-size:11px; color:#aaa;">HP ${u.hp}</span>
+                </div>
+                <div class="clap-road-container">
+                    <div class="clap-road-text">🏆 ${u.clap} / ${nextGoal}</div>
+                    <div class="clap-road-bar" style="width:${progress}%; background:${barColor};"></div>
+                </div>
+            `;
+            div.onclick = () => { if(!state.isBattling) { state.active = u.name; render(); } };
+            list.appendChild(div);
+        });
+        
+        document.getElementById('total-clap-val').innerText = totalClap.toLocaleString();
+        saveToLocal();
+    }
+
+    function handleBattle() {
+        if(!state || state.isBattling) return;
+        const me = state.myUnits.find(u => u.name === state.active);
+        if(me.hp <= 0) return alert("치료 필요!");
+        
+        state.isBattling = true;
+        document.getElementById('battle-btn').disabled = true;
+        let eHp = 100;
+        const t = setInterval(() => {
+            eHp -= 25; me.hp -= 15;
+            render();
+            if(eHp <= 0 || me.hp <= 0) {
+                clearInterval(t);
+                state.isBattling = false;
+                document.getElementById('battle-btn').disabled = false;
+                
+                if(me.hp > 0) {
+                    // 승리 밸런스: 1000점 이하는 +10, 이상은 +3
+                    const gain = me.clap < 1000 ? 10 : 3;
+                    state.gold += 300; me.clap += gain;
+                    addLog(`🏆 승리! 크랩 +${gain}`);
+                } else {
+                    // 패배 밸런스: 1000점 이하는 -2, 이상은 -7
+                    const loss = me.clap < 1000 ? 2 : 7;
+                    me.hp = 0; me.clap = Math.max(0, me.clap - loss);
+                    addLog(`💀 패배... 크랩 -${loss}`);
+                }
+                render();
+            }
+        }, 600);
+    }
+
+    function handleLogout() { saveToLocal(); state = null; document.getElementById('auth-overlay').style.display = "flex"; updateAccountList(); }
+    function openAccountMaker() { document.getElementById('auth-overlay').style.display = "flex"; updateAccountList(); }
+    function saveToLocal() { if(state) { const idx = allAccounts.findIndex(a => a.nickname === state.nickname); allAccounts[idx] = state; } localStorage.setItem('bs_v_balance_accounts', JSON.stringify(allAccounts)); }
+    function buyCash(type, amt) { const pw = prompt("결제 비밀번호 입력"); if(pw === state.password) { state[type] += amt; render(); } }
+    function handleBox() { if(state.gold < 300) return; state.gold -= 300; const k = Object.keys(DATA); const p = k[Math.floor(Math.random()*k.length)]; if(state.myUnits.find(u=>u.name===p)) state.gem+=50; else state.myUnits.push({name:p, hp:DATA[p].hp, lv:1, clap:0}); render(); }
+    function handleHeal() { const me = state.myUnits.find(u => u.name === state.active); if(state.gold >= 150) { state.gold -= 150; me.hp = DATA[me.name].hp; render(); } }
+    function handleUp() { const me = state.myUnits.find(u => u.name === state.active); if(state.card >= 1) { state.card--; me.lv++; render(); } }
+    function toggleModal(id) { const m = document.getElementById(id); m.style.display = (m.style.display === "block") ? "none" : "block"; }
+    function addLog(m) { const l = document.getElementById('log'); l.innerHTML = `<div>> ${m}</div>` + l.innerHTML; }
+
+    updateAccountList();
+</script>
+</body>
+</html>
